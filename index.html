@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ポイ得サーチ v2.2</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f0f2f5; color: #1c1e21; margin: 0; padding: 1rem; }
+        .container { max-width: 1000px; margin: auto; }
+        h1 { color: #1877f2; text-align: center; }
+        .filters { background: #fff; padding: 1.5rem; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 1.5rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: center; }
+        .filter-group { display: flex; flex-direction: column; }
+        label { font-weight: 600; color: #606770; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        select { padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px; background-color: #f5f6f7; font-size: 1rem; }
+        #results-count { text-align: center; color: #606770; margin-bottom: 1rem; font-weight: bold; }
+        .card-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .card-header { padding: 1rem; background-color: #1877f2; color: white; }
+        .card-header h3 { margin: 0; font-size: 1.2rem; }
+        .card-body { padding: 1rem; }
+        .card-body p { margin: 0.5rem 0; }
+        .reward { font-size: 1.8rem; font-weight: bold; color: #d9534f; text-align: center; margin-bottom: 1rem; }
+        .reward span { font-size: 1rem; color: #606770; }
+        .tag { display: inline-block; background-color: #e7f3ff; color: #1877f2; padding: 0.25rem 0.6rem; border-radius: 12px; font-size: 0.8rem; font-weight: 600; margin-right: 0.5rem; }
+        .deadline { color: #d9534f; font-weight: 600; }
+        .card-footer { padding: 1rem; background-color: #f5f6f7; text-align: center; }
+        .cta-button { background-color: #42b72a; color: white; text-decoration: none; padding: 0.75rem 1.5rem; border-radius: 6px; font-weight: bold; display: inline-block; transition: background-color 0.2s; }
+        .cta-button:hover { background-color: #36a420; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⚡️ ポイ得サーチ v2.2</h1>
+    
+    <div class="filters">
+        <div class="filter-group">
+            <label for="reward-type">報酬の種類</label>
+            <select id="reward-type" onchange="filterResults()">
+                <option value="all">すべて</option>
+                <option value="cash">現金</option>
+                <option value="points">ポイント</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="genre">ジャンル</label>
+            <select id="genre" onchange="filterResults()">
+                <option value="all">すべて</option>
+                <option value="finance">証券・銀行・FX</option>
+                <option value="point-site">ポイントサイト</option>
+                <option value="credit-card">クレカ</option>
+                <option value="real-estate">不動産</option>
+                <option value="other">その他</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="sort-by">並べ替え</label>
+            <select id="sort-by" onchange="filterResults()">
+                <option value="reward-desc">報酬額（高い順）</option>
+                <option value="deadline-asc">締切が近い順</option>
+            </select>
+        </div>
+    </div>
+    
+    <p id="results-count"></p>
+    <div id="card-container" class="card-container"></div>
+</div>
+
+<script>
+    const campaignData = [
+        { id: 1, name: "SBI証券", rewardType: "cash", rewardValue: 12500, rewardUnit: "円", genre: "finance", deadline: "2025-10-31", condition: "口座開設+クイズ+クレカ積立など", url: "https://www.smbc.co.jp/kojin/olive/special/offers/SBI-program.html" },
+        { id: 2, name: "モッピー", rewardType: "points", rewardValue: 2000, rewardUnit: "P (円相当)", genre: "point-site", deadline: "2025-10-31", condition: "新規登録+広告利用5000P以上", url: "https://pc.moppy.jp/index.php?tag=473771&type=moppychannel_202308_2" },
+        { id: 3, name: "楽天証券", rewardType: "points", rewardValue: 2000, rewardUnit: "P", genre: "finance", deadline: "2025-11-30", condition: "口座開設+マネーブリッジ設定", url: "https://www.rakuten-sec.co.jp/web/lp/quiz_0419/?sclid=a_Quiz_0419_GO_brand0002qop&gad_source=1&gad_campaignid=664291360&gbraid=0AAAAADhAqaHBwkS-H2R7hWJmD6KUU4Y3e&gclid=CjwKCAjwobnGBhBNEiwAu2mpFD-_9Uv5Q9O4IQ6tsgvIsn4TlZkEljdrM6fdXPs2pJ_JJkgzuylkGxoC3b8QAvD_BwE" },
+        { id: 4, name: "三井住友カード (NL)", rewardType: "points", rewardValue: 15100, rewardUnit: "P (円相当)", genre: "credit-card", deadline: "2025-12-25", condition: "新規入会+利用", url: "https://www.smbc-card.com/camp/00098/index.jsp" },
+        { id: 5, name: "みんなの銀行", rewardType: "cash", rewardValue: 1000, rewardUnit: "円", genre: "finance", deadline: "2026-01-15", condition: "口座開設時に紹介コード入力", url: "https://www.minna-no-ginko.com/campaign/" },
+        { id: 6, name: "ハピタス", rewardType: "points", rewardValue: 1200, rewardUnit: "P (円相当)", genre: "point-site", deadline: "2025-11-30", condition: "新規登録+広告利用", url: "https://hapitas.jp/register/?asp=dot" },
+        { id: 7, name: "松井証券", rewardType: "points", rewardValue: 2000, rewardUnit: "P", genre: "finance", deadline: "2025-12-31", condition: "口座開設+クイズ回答", url: "https://www.matsui.co.jp/event/point02/stock/?utm_source=google&utm_campaign=shamei&utm_medium=paidsearch&argument=0p7Lzdhu&dmai=a67f3965dee07c&saf_src=google_g&saf_pt=&saf_kw=%E6%9D%BE%E4%BA%95%20%E8%A8%BC%E5%88%B8%20%E3%82%AD%E3%83%A3%E3%83%B3%E3%83%9A%E3%83%BC%E3%83%B3&saf_dv=&saf_cam=2045067772&saf_grp=72022120683&saf_ad=641418670954&account_id=8082072090&saf_acc=8082072090&saf_cam_tp=search&gad_source=1&gad_campaignid=2045067772&gbraid=0AAAAAC_rFTG7XeddlwYtQyggZL0BuVDO6&gclid=CjwKCAjwobnGBhBNEiwAu2mpFBX1KbxpdTx2kKcHIMiqY0X6FQIFCu0qWGEkKYbUOyMIWJVl5rZ-RRoCIMEQAvD_BwE" },
+        { id: 8, name: "PayPayカード", rewardType: "points", rewardValue: 7000, rewardUnit: "円相当", genre: "credit-card", deadline: "2025-11-10", condition: "新規入会+3回利用", url: "https://www.paypay-card.co.jp/event/" },
+        { id: 9, name: "タイミー (スキマバイト)", rewardType: "cash", rewardValue: 3000, rewardUnit: "円 (紹介)", genre: "other", deadline: "2025-12-31", condition: "登録+初回勤務完了", url: "#" },
+        { id: 10, name: "RENOSY (不動産投資)", rewardType: "points", rewardValue: 50000, rewardUnit: "P (Amazon等)", genre: "real-estate", deadline: "2025-12-28", condition: "新規WEB面談完了", url: "https://www.renosy.com/" },
+        { id: 11, name: "外為どっとコム (FX)", rewardType: "cash", rewardValue: 102000, rewardUnit: "円 (最大)", genre: "finance", deadline: "2025-11-30", condition: "口座開設+取引量に応じる", url: "http://gaitame.com/campaign/cb-2509/?utm_source=google&utm_medium=pmax&utm_campaign=PMAX-CAMPAIGN-400M&argument=mhYPS00w&dmai=a689a85243428d&cq_cmp=22837917324&cq_con=&cq_term=&cq_med=pmax&cq_plac=&cq_net=x&gad_source=1&gad_campaignid=22837918548&gbraid=0AAAAACha6t7zj6ObOw6doBLUpUkncjl6J&gclid=CjwKCAjwobnGBhBNEiwAu2mpFOo293T5bZhIy8oQPqzBG2USOK8cH5ibOWzn3JICMXj1gtPV8yoOBRoC5aoQAvD_BwE" },
+        { id: 12, name: "マクロミル (アンケート)", rewardType: "points", rewardValue: 1000, rewardUnit: "P (円相当)", genre: "point-site", deadline: "2025-10-31", condition: "新規登録+アンケート回答", url: "https://monitor.macromill.com/campaign/newcomer.html" },
+        { id: 13, name: "UI銀行", rewardType: "cash", rewardValue: 1000, rewardUnit: "円", genre: "finance", deadline: "2025-12-31", condition: "口座開設+1回ログイン", url: "https://www.uibank.co.jp/campaign/" },
+        { id: 14, name: "出前館", rewardType: "points", rewardValue: 2000, rewardUnit: "円分クーポン", genre: "other", deadline: "2025-11-15", condition: "初回アプリ注文", url: "https://demae-can.com/link/cam/list" },
+        { id: 15, name: "Coincheck (仮想通貨)", rewardType: "cash", rewardValue: 1500, rewardUnit: "円 (BTC)", genre: "finance", deadline: "2025-12-15", condition: "口座開設+入金", url: "#" },
+        { id: 16, name: "楽天カード", rewardType: "points", rewardValue: 8000, rewardUnit: "P", genre: "credit-card", deadline: "2025-11-20", condition: "新規入会+利用", url: "https://www.rakuten-card.co.jp/campaign/rakuten_card/listing/a.html?utm_source=google&utm_medium=search&utm_campaign=4_ls_brand&utm_id=429012363&referrer=n-LTG006&gad_source=1&gad_campaignid=429012363&gbraid=0AAAAADjJIy0ABdRrO2EhSja0cja6QULq5&gclid=CjwKCAjwobnGBhBNEiwAu2mpFCdeK_9UCe_qtIzNkRnH0j4SNCBEp1xy6SsX5ncOV9s8VWX9KOz2nRoCJjQQAvD_BwE" },
+        { id: 17, name: "ポイントインカム", rewardType: "points", rewardValue: 2500, rewardUnit: "P (円相当)", genre: "point-site", deadline: "2025-10-31", condition: "新規登録+ポイント交換", url: "https://pointi.jp/share_cpn/" },
+        { id: 18, name: "auカブコム証券", rewardType: "cash", rewardValue: 12000, rewardUnit: "円 (最大)", genre: "finance", deadline: "2025-11-30", condition: "口座開設+取引", url: "https://kabu.com/?utm_source=stock_exad&utm_medium=ppc&utm_campaign=GS_brand&utm_content=top&argument=cbPUsig5&dmai=a67fb37cca2653&gad_source=1&gad_campaignid=9874115463&gbraid=0AAAAACb9sBZBMM4kRoR_PYaOSeupcAP2l&gclid=CjwKCAjwobnGBhBNEiwAu2mpFILcieJ2vKSBah2u1kdJe5J7AVrsaK8tz1n8JuFckz1A3CUkOjPcRRoCeb8QAvD_BwE" },
+        { id: 19, name: "Oh my glasses (不動産)", rewardType: "points", rewardValue: 40000, rewardUnit: "P", genre: "real-estate", deadline: "2025-12-20", condition: "オンライン面談完了", url: "#" },
+        { id: 20, name: "d払い", rewardType: "points", rewardValue: 1000, rewardUnit: "P", genre: "other", deadline: "2025-12-31", condition: "新規登録+本人確認", url: "https://service.smt.docomo.ne.jp/keitai_payment/campaign/" }
+    ];
+
+    function filterResults() {
+        let filteredData = [...campaignData];
+        const rewardType = document.getElementById('reward-type').value;
+        const genre = document.getElementById('genre').value;
+        const sortBy = document.getElementById('sort-by').value;
+
+        if (rewardType !== 'all') {
+            filteredData = filteredData.filter(item => item.rewardType === rewardType);
+        }
+        if (genre !== 'all') {
+            filteredData = filteredData.filter(item => item.genre === genre);
+        }
+        if (sortBy === 'reward-desc') {
+            filteredData.sort((a, b) => b.rewardValue - a.rewardValue);
+        } else if (sortBy === 'deadline-asc') {
+            filteredData.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+        }
+        
+        displayResults(filteredData);
+    }
+
+    function displayResults(data) {
+        const container = document.getElementById('card-container');
+        const countEl = document.getElementById('results-count');
+        
+        container.innerHTML = '';
+        countEl.textContent = `${data.length}件のキャンペーンが見つかりました`;
+
+        if (data.length === 0) {
+            container.innerHTML = '<p>条件に合うキャンペーンはありません。</p>';
+            return;
+        }
+
+        data.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            const genreMap = {
+                'finance': '証券・銀行・FX',
+                'point-site': 'ポイントサイト',
+                'credit-card': 'クレカ',
+                'real-estate': '不動産',
+                'other': 'その他'
+            };
+            card.innerHTML = `
+                <div class="card-header">
+                    <h3>${item.name}</h3>
+                </div>
+                <div class="card-body">
+                    <div class="reward">${item.rewardValue.toLocaleString()} <span>${item.rewardUnit}</span></div>
+                    <p><span class="tag">${genreMap[item.genre]}</span></p>
+                    <p><strong>達成条件:</strong> ${item.condition}</p>
+                    <p><strong>締切:</strong> <span class="deadline">${item.deadline}</span></p>
+                </div>
+                <div class="card-footer">
+                    <a href="${item.url}" class="cta-button" target="_blank" rel="noopener noreferrer">公式サイトで詳細を確認</a>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // Initial display
+    filterResults();
+</script>
+
+</body>
+</html>
